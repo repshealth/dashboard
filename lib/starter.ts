@@ -41,6 +41,12 @@ export const STARTER_CLIENTS: StarterClient[] = [
   // James's own private 1-1 consulting page. Its application form posts here as client "james".
   { id: 'james', slug: 'james', name: 'James', contactName: 'James', repo: 'repshealth/fitpreneurjames', branch: 'main' },
   // The REPS Health website (repshealth.com, hosted on Firebase). Every form on it posts here as client "reps-website".
+  // Limitless Physiques: one lead-only sub account per coach, so each coach's leads are separate.
+  // The homepage quiz posts to the account of the coach the visitor is matched with (or picks);
+  // each coach page's own quiz posts to that coach's account.
+  { id: 'limitless-chloe', slug: 'limitless-chloe', name: 'Limitless Physiques - Chloe', contactName: 'Chloe Pickford' },
+  { id: 'limitless-taimar', slug: 'limitless-taimar', name: 'Limitless Physiques - Taimar', contactName: 'Taimar' },
+  { id: 'limitless-liv', slug: 'limitless-liv', name: 'Limitless Physiques - Liv', contactName: 'Liv' },
   { id: 'reps-website', slug: 'reps-website', name: 'REPS Website', contactName: 'James' },
 ];
 

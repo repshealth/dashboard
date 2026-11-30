@@ -1,5 +1,6 @@
 import { context, errorReply } from '@/lib/server/backend';
 import { captureLead } from '@/lib/backend/core';
+import { setting } from '@/lib/server/env';
 import type { SourceId } from '@/lib/types';
 
 /**
@@ -71,6 +72,32 @@ export async function POST(req: Request) {
     });
   } catch (e) {
     return errorReply(e, cors);
+  }
+
+  // Limitless Physiques leads are also passed to the client's GoHighLevel account (an Inbound Webhook
+  // workflow). The coach comes from the sub account (limitless-chloe, limitless-taimar, limitless-liv).
+  const ghl = setting('GHL_LIMITLESS_WEBHOOK');
+  const coachId = slug.startsWith('limitless-') ? slug.slice('limitless-'.length) : '';
+  if (ghl && coachId) {
+    const coach = coachId.charAt(0).toUpperCase() + coachId.slice(1);
+    const full = str(body.name, 120) || [str(body.first_name, 60), str(body.last_name, 60)].filter(Boolean).join(' ');
+    const [first, ...rest] = full.split(/\s+/);
+    const flat: Record<string, string> = {};
+    for (const [k, v] of Object.entries(rawAnswers).slice(0, 20)) flat[str(k, 80).toLowerCase().replace(/[^a-z0-9]+/g, '_')] = str(String(v ?? ''), 300);
+    try {
+      await fetch(ghl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          coach, name: full, first_name: first || '', last_name: rest.join(' '), email, phone: str(body.phone, 40),
+          form: str(body.form, 120), source, page: str(body.page, 200), ...flat,
+          answers_text: Object.entries(rawAnswers).map(([k, v]) => `${str(k, 80)}: ${str(String(v ?? ''), 300)}`).join('\n'),
+        }),
+        signal: AbortSignal.timeout(4000),
+      });
+    } catch (e) {
+      console.error('GHL webhook failed:', e);
+    }
   }
 
   // A normal (non-JS) form post gets sent back to a thank-you page when one is given.

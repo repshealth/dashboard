@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
+import SiteTraffic from './SiteTraffic';
 import { useData } from '../DataProvider';
 import LeadDetail from './LeadDetail';
 import StripeConnect from './StripeConnect';
@@ -61,6 +62,8 @@ export default function LeadsView() {
           <button className="btn gold" type="button" title="Manual lead entry is coming next">+ Add lead</button>
         </div>
       </header>
+
+      <SiteTraffic client={client} leadCount={all.length} />
 
       <Kpis leads={bySource} />
 

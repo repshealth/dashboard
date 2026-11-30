@@ -17,6 +17,7 @@ import { MemoryStore } from './store';
 import { checkLogin, createBackend, meta, seedFlows, starterNote, syncSiteFromGitHub, type ClientRec, type Services, type UserRec, type ViewerRec } from './core';
 import type { Backend } from './types';
 import type { Funnel } from '../funnels/types';
+import { recordSiteHit } from '../traffic/record';
 import type { AdCampaign, AdRow, MetaAdsAccount } from '../ads/types';
 
 /**
@@ -123,6 +124,7 @@ async function seedExample() {
   await seedFlows(store, services);
   await seedExampleFunnel();
   await seedExampleAds();
+  await seedExampleTraffic();
   const admin: UserRec = { id: agency.id, email: agency.email!, name: agency.name, isAdmin: true, createdAt: new Date().toISOString() };
   await store.put('user', admin.id, admin, meta.user(admin));
 }
@@ -194,6 +196,28 @@ async function seedExampleAds() {
   }
   const range: [string, string] = [new Date(now - 20 * 864e5).toISOString().slice(0, 10), new Date(now).toISOString().slice(0, 10)];
   await store.put('metaads', c.id, { clientId: c.id, currency: 'GBP', connected: false, lastImportAt: at, lastImportName: 'example.csv', lastImportRange: range } satisfies MetaAdsAccount, { clientId: c.id });
+}
+
+/** Example site traffic for the preview (Dailey Demolition), counted the same way as live views. */
+async function seedExampleTraffic() {
+  const c = STARTER_CLIENTS.find((x) => x.slug === 'dailey-demolition') ?? STARTER_CLIENTS[0];
+  if (!c) return;
+  let seed = 5;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  const pages = ['/', '/', '/', '/quiz', '/quiz', '/about', '/programmes', '/thank-you'];
+  const refs = ['https://l.instagram.com/', 'https://l.instagram.com/', '', 'https://www.google.com/', 'https://l.facebook.com/'];
+  for (let d = 13; d >= 0; d--) {
+    const people = 25 + Math.round(rnd() * 30);
+    for (let i = 0; i < people; i++) {
+      const v = `ex${d}-${i}`;
+      const at = new Date(Date.now() - d * 864e5 - rnd() * 4 * 3600e3).toISOString();
+      const n = 1 + Math.floor(rnd() * 3);
+      for (let k = 0; k < n; k++) {
+        const path = pages[Math.floor(rnd() * pages.length)];
+        await recordSiteHit(store, { c: c.id, u: `https://katedaileyfitness.com${path}`, t: `Kate Dailey | ${path === '/' ? 'Home' : path.slice(1)}`, r: k ? '' : refs[Math.floor(rnd() * refs.length)], w: rnd() < 0.8 ? 390 : 1400 }, v, at);
+      }
+    }
+  }
 }
 
 let seeded: Promise<void> | null = null;

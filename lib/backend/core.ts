@@ -19,6 +19,8 @@ import { cleanDay, cleanFiles } from '../tasks/types';
 import { funnelStats, signedUpAt } from '../funnels/stats';
 import type { Funnel, FunnelHit, FunnelInput, FunnelCheck } from '../funnels/types';
 import { adsReport } from '../ads/stats';
+import { trafficReport } from '../traffic/stats';
+import type { PvDay, PvInfo, PvSite } from '../traffic/types';
 import { shortHash } from '../ads/hash';
 import { AD_STATUS, type AdCampaign, type AdRow, type AdRowInput, type MetaAdLink, type MetaAdsAccount, type MetaConnectionPublic } from '../ads/types';
 import { metaAdAccounts, metaCampaigns, metaInsights, metaWhoAmI, type MetaAdAccountInfo, type MetaGet } from '../meta/sync';
@@ -1690,6 +1692,21 @@ export function createBackend(store: DocStore, services: Services, who: () => Pr
         : code === 'unreachable' ? `Couldn't check the page: ${pageNote}.${views || ' No views have come in yet.'}${live}`
         : `Add the page address to check it.${views}${live}`;
       return wait({ funnel: f, code, recentViews, message }, 300);
+    },
+    async getSiteTraffic(clientId, from, to) {
+      await access(clientId);
+      const today = new Date().toISOString().slice(0, 10);
+      const [days, site, leads, info] = await Promise.all([
+        store.list<PvDay>('pvday', { clientId, limit: 100000 }),
+        store.list<PvSite>('pvsite', { clientId, limit: 5000 }),
+        store.list<Lead>('lead', { clientId }),
+        store.get<PvInfo>('pvinfo', clientId),
+      ]);
+      const end = cleanDay(to) ?? today;
+      let start = cleanDay(from) ?? new Date(Date.parse(`${end}T12:00:00Z`) - 29 * 864e5).toISOString().slice(0, 10);
+      if (from === 'all') start = info?.firstViewAt.slice(0, 10) ?? end;
+      if (start > end) throw new AccessError('The start date is after the end date.', 400);
+      return wait(trafficReport(days, site, leads, info ?? null, start, end));
     },
     async getMetaAds(clientId, from, to) {
       await access(clientId);

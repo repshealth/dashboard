@@ -10,7 +10,7 @@
 export type Kind =
   | 'client' | 'lead' | 'site' | 'campaign' | 'submission'
   | 'meeting' | 'meetingdoc' | 'voice' | 'mailerlite' | 'task' | 'launch'
-  | 'user' | 'session' | 'token' | 'setting' | 'stripe' | 'calendly' | 'funnel' | 'fhit' | 'adrow' | 'adcampaign' | 'metaads' | 'metaconn';
+  | 'user' | 'session' | 'token' | 'setting' | 'stripe' | 'calendly' | 'funnel' | 'fhit' | 'adrow' | 'adcampaign' | 'metaads' | 'metaconn' | 'pvday' | 'pvsite' | 'pvseen' | 'pvinfo';
 
 export interface DocMeta {
   /** Which client the document belongs to, for listing and access. */

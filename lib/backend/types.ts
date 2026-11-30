@@ -7,6 +7,7 @@ import type { EmailCampaign, EmailComment, LaunchEmail, MailerLitePublic, Mailer
 import type { Meeting, VoiceProfile } from '../meetings/types';
 import type { Assignee, NewTask, Task, TaskPatch } from '../tasks/types';
 import type { Funnel, FunnelInput, FunnelStats, FunnelCheck } from '../funnels/types';
+import type { TrafficReport } from '../traffic/types';
 import type { AdCampaign, AdCampaignInput, AdRowInput, AdsReport, MetaAdsAccount, MetaConnectionPublic } from '../ads/types';
 
 /** One onboarding form as submitted. */
@@ -173,6 +174,8 @@ export interface Backend {
   getFunnelStats(id: string, from?: string, to?: string): Promise<FunnelStats>;
   checkFunnel(id: string): Promise<FunnelCheck>;
   /** Meta ads: results by campaign, ad set and ad, plus the leads they brought in. from may be 'all'. */
+  /** Website traffic (every page) against opt-ins. from may be 'all'. */
+  getSiteTraffic(clientId: string, from?: string, to?: string): Promise<TrafficReport>;
   getMetaAds(clientId: string, from?: string, to?: string): Promise<AdsReport>;
   importMetaAds(clientId: string, x: { rows: AdRowInput[]; currency?: string; fileName?: string }): Promise<{ rows: number; replaced: number; campaigns: number; from: string; to: string }>;
   clearMetaAds(clientId: string): Promise<void>;

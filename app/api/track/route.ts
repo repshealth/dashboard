@@ -1,6 +1,7 @@
 import { context } from '@/lib/server/backend';
 import { sourceOf } from '@/lib/funnels/stats';
 import type { Funnel, FunnelHit } from '@/lib/funnels/types';
+import { recordSiteHit } from '@/lib/traffic/record';
 
 /**
  * POST /api/track  A page view from a funnel page's tracking snippet.
@@ -22,6 +23,7 @@ export async function POST(req: Request) {
     const b = JSON.parse(raw) as Record<string, unknown>;
     const id = String(b.f ?? '').slice(0, 64);
     const v = String(b.v ?? '').replace(/[^\w-]/g, '').slice(0, 40);
+    if (b.c && v) { await siteHit(req, b, v); return done; }
     if (!id || !v) return done;
     const { store, services } = context(req);
     const f = await store.get<Funnel>('funnel', id);
@@ -40,4 +42,10 @@ export async function POST(req: Request) {
     }
   } catch { /* never break the client's page */ }
   return done;
+}
+
+/** A page view from a client's site-wide snippet. */
+async function siteHit(req: Request, b: Record<string, unknown>, v: string) {
+  const { store } = context(req);
+  await recordSiteHit(store, b, v);
 }

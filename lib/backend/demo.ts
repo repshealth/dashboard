@@ -61,8 +61,33 @@ async function fakeMetaGet(token: string, pathOrUrl: string): Promise<Record<str
   return { data };
 }
 
+/** A pretend GA4 for the preview. */
+async function fakeGa4(_k: unknown, propertyId: string, method: string, body: object): Promise<Record<string, unknown>> {
+  if (propertyId === '111111111') throw new Error('No access to GA4 property 111111111. Add the service account as a Viewer.');
+  if (method === ':runReport') return { rows: [] };
+  const range = ((body as { requests: { dateRanges: { startDate: string; endDate: string }[] }[] }).requests[0].dateRanges[0]);
+  const days: Record<string, unknown>[] = [];
+  let views = 0, users = 0, seed = 9;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  for (let d = new Date(`${range.startDate}T12:00:00Z`); d.toISOString().slice(0, 10) <= range.endDate; d = new Date(d.getTime() + 864e5)) {
+    const u = 40 + Math.round(rnd() * 40), v = Math.round(u * 1.7);
+    views += v; users += u;
+    days.push({ dimensionValues: [{ value: d.toISOString().slice(0, 10).replace(/-/g, '') }], metricValues: [{ value: String(v) }, { value: String(u) }] });
+  }
+  const page = (p: string, share: number) => ({ dimensionValues: [{ value: 'www.apexperformance.co.uk' }, { value: p }], metricValues: [{ value: String(Math.round(views * share)) }, { value: String(Math.round(users * share * 0.9)) }] });
+  const tot = Math.round(users * 0.8);
+  return { reports: [
+    { rows: [{ metricValues: [{ value: String(views) }, { value: String(tot) }] }] },
+    { rows: days },
+    { rows: [page('/', 0.45), page('/quiz/', 0.3), page('/coaching', 0.15), page('/about', 0.1)] },
+    { rows: [['instagram', 0.5], ['(direct)', 0.3], ['google', 0.2]].map(([n, f]) => ({ dimensionValues: [{ value: n }], metricValues: [{ value: String(Math.round(tot * Number(f))) }] })) },
+    { rows: [{ dimensionValues: [{ value: 'mobile' }], metricValues: [{ value: String(Math.round(tot * 0.7)) }] }, { dimensionValues: [{ value: 'desktop' }], metricValues: [{ value: String(Math.round(tot * 0.3)) }] }] },
+  ] };
+}
+
 const services: Services = {
   newId: uid,
+  ga4: fakeGa4,
   metaGet: fakeMetaGet,
   pause: (ms) => new Promise((r) => setTimeout(r, ms)),
   claude: false,

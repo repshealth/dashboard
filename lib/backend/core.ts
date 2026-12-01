@@ -20,7 +20,8 @@ import { funnelStats, signedUpAt } from '../funnels/stats';
 import type { Funnel, FunnelHit, FunnelInput, FunnelCheck } from '../funnels/types';
 import { adsReport } from '../ads/stats';
 import { trafficReport } from '../traffic/stats';
-import type { PvDay, PvInfo, PvSite } from '../traffic/types';
+import type { PvDay, PvInfo, PvSite, TrafficReport, TrafficSource } from '../traffic/types';
+import { cleanPropertyId, ga4Requests, parseGa4Key, readGa4, type Ga4Call, type Ga4Key } from '../traffic/ga4';
 import { shortHash } from '../ads/hash';
 import { AD_STATUS, type AdCampaign, type AdRow, type AdRowInput, type MetaAdLink, type MetaAdsAccount, type MetaConnectionPublic } from '../ads/types';
 import { metaAdAccounts, metaCampaigns, metaInsights, metaWhoAmI, type MetaAdAccountInfo, type MetaGet } from '../meta/sync';
@@ -119,6 +120,8 @@ export interface Services {
   calendly?(token: string, method: string, url: string, body?: unknown): Promise<Record<string, unknown>>;
   /** GET from Meta's Graph API with a token (a path or a full paging URL). */
   metaGet?: MetaGet;
+  /** Google Analytics Data API calls with a service account. */
+  ga4?: Ga4Call;
   /** The dashboard's public address, for webhook links (APP_URL, or the address in use). */
   publicUrl?: string;
   /** Emails a client a sign-in link, e.g. when their website or emails are ready. */
@@ -734,6 +737,34 @@ export function createBackend(store: DocStore, services: Services, who: () => Pr
     for (let i = 0; i < rows.length; i += 50) await Promise.all(rows.slice(i, i + 50).map((r) => store.put('adrow', r.id, r, { clientId, sort: r.date })));
     const sorted = [...dates].sort();
     return { rows: rows.length, replaced: gone.length, campaigns: names.size, from: sorted[0], to: sorted[sorted.length - 1], names };
+  };
+
+  /**
+   * A traffic report from the client's GA4 (kept for 15 minutes, as GA4 is slower than our own
+   * numbers), with opt-ins from the dashboard's leads. Problems come back in the report, not as errors.
+   */
+  const ga4Report = async (clientId: string, propertyId: string, leads: Lead[], start: string, end: string): Promise<TrafficReport> => {
+    const empty = (error: string): TrafficReport => ({ ...trafficReport([], [], [], null, start, end), source: 'ga4', ga4PropertyId: propertyId, error });
+    const key = await store.get<Ga4Key>('ga4key', 'agency');
+    if (!key) return empty('The Google service account key was removed. Add it again in Data source.');
+    if (!services.ga4) return empty('GA4 numbers load on the live dashboard, not in the preview.');
+    const ck = `${clientId}~${propertyId}~${start}~${end}`;
+    const cached = await store.get<{ key: string; at: string; data: ReturnType<typeof readGa4> }>('ga4cache', ck);
+    let data = cached && Date.now() - Date.parse(cached.at) < 15 * 60_000 ? cached.data : null;
+    let at = cached?.at ?? new Date().toISOString();
+    if (!data) {
+      try {
+        data = readGa4(clientId, start, await services.ga4(key, propertyId, ':batchRunReports', ga4Requests(start, end)));
+        at = new Date().toISOString();
+        await store.put('ga4cache', ck, { key: ck, at, data }, { clientId, sort: at });
+      } catch (e) {
+        if (cached) data = cached.data; else return empty(e instanceof Error ? e.message : String(e));
+      }
+    }
+    const info: PvInfo = { clientId, firstViewAt: `${start}T00:00:00.000Z`, lastViewAt: at, hosts: data.hosts };
+    const r = trafficReport(data.pages, data.days, leads, info, start, end);
+    // GA4 counts each person once across the whole range, which is the better number to divide by.
+    return { ...r, source: 'ga4', ga4PropertyId: propertyId, views: data.views, visitors: data.visitors, conversion: data.visitors ? r.optins / data.visitors : null, sources: data.sources, mobileShare: data.mobileShare };
   };
 
   /** The agency's Meta connections, with their tokens (server side only). The first one was saved under "agency". */
@@ -1704,9 +1735,47 @@ export function createBackend(store: DocStore, services: Services, who: () => Pr
       ]);
       const end = cleanDay(to) ?? today;
       let start = cleanDay(from) ?? new Date(Date.parse(`${end}T12:00:00Z`) - 29 * 864e5).toISOString().slice(0, 10);
+      const src = await store.get<TrafficSource>('trafficsrc', clientId);
+      if (src?.source === 'ga4' && src.ga4PropertyId) {
+        if (from === 'all') start = new Date(Date.parse(`${end}T12:00:00Z`) - 729 * 864e5).toISOString().slice(0, 10);
+        return wait(await ga4Report(clientId, src.ga4PropertyId, leads, start, end));
+      }
       if (from === 'all') start = info?.firstViewAt.slice(0, 10) ?? end;
       if (start > end) throw new AccessError('The start date is after the end date.', 400);
       return wait(trafficReport(days, site, leads, info ?? null, start, end));
+    },
+    async getTrafficSetup(clientId) {
+      await admin();
+      const [src, key] = await Promise.all([store.get<TrafficSource>('trafficsrc', clientId), store.get<Ga4Key>('ga4key', 'agency')]);
+      return { source: src?.source ?? 'code', ga4PropertyId: src?.ga4PropertyId, serviceEmail: key?.clientEmail };
+    },
+    async saveGa4Key(json) {
+      await admin();
+      let key: Ga4Key;
+      try { key = parseGa4Key(json); } catch (e) { throw new AccessError(e instanceof Error ? e.message : 'Not a key file.', 400); }
+      await store.put('ga4key', 'agency', key, {});
+      return { serviceEmail: key.clientEmail };
+    },
+    async setTrafficSource(clientId, x) {
+      await admin();
+      if (!(await store.get('client', clientId))) throw new AccessError('Client not found.', 404);
+      const now = new Date().toISOString();
+      if (x?.source === 'ga4') {
+        const id = cleanPropertyId(x.propertyId ?? '');
+        if (!/^\d{6,12}$/.test(id)) throw new AccessError('The GA4 property ID is a number like 412345678 (Admin › Property details). It isn’t the G- measurement ID.', 400);
+        const key = await store.get<Ga4Key>('ga4key', 'agency');
+        if (!key) throw new AccessError('Add the Google service account key first.', 400);
+        if (!services.ga4) throw new AccessError('GA4 connects on the live dashboard, not in the preview.', 400);
+        const d7 = new Date(Date.now() - 6 * 864e5).toISOString().slice(0, 10);
+        try { await services.ga4(key, id, ':runReport', { dateRanges: [{ startDate: d7, endDate: 'today' }], metrics: [{ name: 'screenPageViews' }] }); }
+        catch (e) { throw new AccessError(e instanceof Error ? e.message : 'GA4 didn’t answer.', 400); }
+        await store.put('trafficsrc', clientId, { clientId, source: 'ga4', ga4PropertyId: id, updatedAt: now } satisfies TrafficSource, { clientId });
+      } else {
+        const prev = await store.get<TrafficSource>('trafficsrc', clientId);
+        await store.put('trafficsrc', clientId, { clientId, source: 'code', ga4PropertyId: prev?.ga4PropertyId, updatedAt: now } satisfies TrafficSource, { clientId });
+      }
+      for (const c of await store.list<{ key: string }>('ga4cache', { clientId })) await store.del('ga4cache', c.key);
+      return { ok: true };
     },
     async getMetaAds(clientId, from, to) {
       await access(clientId);

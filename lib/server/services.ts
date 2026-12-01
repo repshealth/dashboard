@@ -10,6 +10,7 @@ import { addSubscriber, saveEmailTemplate, scheduleLaunch } from './mailerlite';
 import { appUrl, linkEmail, sendEmail, signInLink } from './auth';
 import { cf, setting } from './env';
 import { META_GRAPH } from '../meta/sync';
+import { ga4Call } from './ga4';
 import { fetchSiteFromGitHub } from '../site/github';
 import { renderPage } from '../site/render/renderer.gen';
 import { saveDesign, siteRepoFor } from './designs';
@@ -71,6 +72,7 @@ export function liveServices(store: DocStore, origin: string): Services {
       }
       return out;
     },
+    ga4: ga4Call,
     async metaGet(token, pathOrUrl) {
       const url = new URL(pathOrUrl.startsWith('https://') ? pathOrUrl : `${META_GRAPH}${pathOrUrl}`);
       if (url.hostname !== 'graph.facebook.com') throw new Error('Unexpected Meta address.');

@@ -21,7 +21,9 @@ function submissions(l: Lead): { page: string; at: string }[] {
 export function trafficReport(days: PvDay[], site: PvSite[], leads: Lead[], info: PvInfo | null, from: string, to: string): TrafficReport {
   const pages = new Map<string, TrafficPage>();
   const dayMap = new Map<string, { date: string; views: number; visitors: number; optins: number }>();
-  for (let d = new Date(`${from}T12:00:00Z`); d.toISOString().slice(0, 10) <= to && dayMap.size < 400; d = new Date(d.getTime() + 864e5)) {
+  // The chart covers at most the last 400 days of the range.
+  const chartFrom = new Date(Math.max(Date.parse(`${from}T12:00:00Z`), Date.parse(`${to}T12:00:00Z`) - 399 * 864e5));
+  for (let d = chartFrom; d.toISOString().slice(0, 10) <= to && dayMap.size < 400; d = new Date(d.getTime() + 864e5)) {
     const k = d.toISOString().slice(0, 10); dayMap.set(k, { date: k, views: 0, visitors: 0, optins: 0 });
   }
   for (const d of days) {
@@ -68,7 +70,7 @@ export function trafficReport(days: PvDay[], site: PvSite[], leads: Lead[], info
     conversion: p.visitors ? p.optins / p.visitors : null,
   })).sort((a, b) => b.visitors - a.visitors || b.optins - a.optins);
   return {
-    from, to, views, visitors, optins,
+    source: 'code' as const, from, to, views, visitors, optins,
     conversion: visitors ? optins / visitors : null,
     mobileShare: visitors ? mobile / visitors : null,
     pages: list,

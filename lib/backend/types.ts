@@ -176,6 +176,10 @@ export interface Backend {
   /** Meta ads: results by campaign, ad set and ad, plus the leads they brought in. from may be 'all'. */
   /** Website traffic (every page) against opt-ins. from may be 'all'. */
   getSiteTraffic(clientId: string, from?: string, to?: string): Promise<TrafficReport>;
+  /** REPS only: where a client's traffic numbers come from, and the agency's Google service account. */
+  getTrafficSetup(clientId: string): Promise<{ source: 'code' | 'ga4'; ga4PropertyId?: string; serviceEmail?: string }>;
+  saveGa4Key(json: string): Promise<{ serviceEmail: string }>;
+  setTrafficSource(clientId: string, x: { source: 'code' | 'ga4'; propertyId?: string }): Promise<{ ok: true }>;
   getMetaAds(clientId: string, from?: string, to?: string): Promise<AdsReport>;
   importMetaAds(clientId: string, x: { rows: AdRowInput[]; currency?: string; fileName?: string }): Promise<{ rows: number; replaced: number; campaigns: number; from: string; to: string }>;
   clearMetaAds(clientId: string): Promise<void>;

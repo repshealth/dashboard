@@ -146,6 +146,15 @@ const AGENCY_NAV = [
     ),
   },
   {
+    href: '/agency/ads-overview',
+    label: 'Meta ads overview',
+    icon: (
+      <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" aria-hidden="true">
+        <path d="M2 13.5h12" /><path d="M4 11V8" /><path d="M7 11V4.5" /><path d="M10 11V6.5" /><path d="M13 11V3" />
+      </svg>
+    ),
+  },
+  {
     href: '/agency/meta',
     label: 'Meta connection',
     icon: (
@@ -276,6 +285,7 @@ function Shell({ children }: { children: ReactNode }) {
             <NavLink {...AGENCY_NAV[7]} />
             <NavLink {...AGENCY_NAV[6]} />
             <NavLink {...AGENCY_NAV[8]} />
+            <NavLink {...AGENCY_NAV[9]} />
             <Link href="/onboarding">
               <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4" aria-hidden="true"><path d="M8 3v10M3 8h10" /></svg>
               Client intake form

@@ -8,7 +8,7 @@ import type { Meeting, VoiceProfile } from '../meetings/types';
 import type { Assignee, NewTask, Task, TaskPatch } from '../tasks/types';
 import type { Funnel, FunnelInput, FunnelStats, FunnelCheck } from '../funnels/types';
 import type { TrafficReport } from '../traffic/types';
-import type { AdCampaign, AdCampaignInput, AdRowInput, AdsReport, MetaAdsAccount, MetaConnectionPublic } from '../ads/types';
+import type { AdCampaign, AdCampaignInput, AdRowInput, AdsReport, MetaAdsAccount, MetaConnectionPublic, MetaOverview } from '../ads/types';
 
 /** One onboarding form as submitted. */
 export interface Submission {
@@ -188,6 +188,8 @@ export interface Backend {
   removeAdCampaign(id: string): Promise<void>;
   /** The agency's Meta connections (REPS only). Tokens are never sent back. */
   getMetaConnection(): Promise<MetaConnectionPublic>;
+  /** REPS only: every client's Meta ads for a range and the range before it. */
+  getMetaOverview(from?: string, to?: string): Promise<MetaOverview>;
   /** Add a connection, or with id replace its token or rename it. */
   connectMeta(x: { token?: string; label?: string; id?: string }): Promise<MetaConnectionPublic>;
   refreshMetaAccounts(connectionId?: string): Promise<MetaConnectionPublic>;

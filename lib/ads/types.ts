@@ -118,6 +118,22 @@ export interface AdCampaignReport extends AdLine {
   first?: string;
   last?: string;
 }
+/** One client in the agency's Meta overview: this range, the range before, and their top campaigns. */
+export interface MetaOverviewClient {
+  clientId: string;
+  name: string;
+  currency: string;
+  linked: boolean;
+  lastSyncAt?: string;
+  lastSyncError?: string;
+  totals: AdMetrics;
+  out: AdOutcome;
+  prev: { spend: number; leads: number; cpl: number | null; roas: number | null; booked: number; revenue: number };
+  days: { date: string; spend: number; clicks: number; leads: number }[];
+  campaigns: { name: string; status: AdStatus; spend: number; leads: number; cpl: number | null; booked: number; revenue: number; roas: number | null; results: number; ctr: number | null }[];
+}
+export interface MetaOverview { from: string; to: string; prevFrom: string; prevTo: string; clients: MetaOverviewClient[] }
+
 export interface AdsReport {
   from: string;
   to: string;

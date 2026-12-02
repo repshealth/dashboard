@@ -23,7 +23,7 @@ import { trafficReport } from '../traffic/stats';
 import type { PvDay, PvInfo, PvSite, TrafficReport, TrafficSource } from '../traffic/types';
 import { cleanPropertyId, ga4Requests, parseGa4Key, readGa4, type Ga4Call, type Ga4Key } from '../traffic/ga4';
 import { shortHash } from '../ads/hash';
-import { AD_STATUS, type AdCampaign, type AdRow, type AdRowInput, type MetaAdLink, type MetaAdsAccount, type MetaConnectionPublic } from '../ads/types';
+import { AD_STATUS, type AdCampaign, type AdRow, type AdRowInput, type MetaAdLink, type MetaAdsAccount, type MetaConnectionPublic, type MetaOverview, type MetaOverviewClient } from '../ads/types';
 import { metaAdAccounts, metaCampaigns, metaInsights, metaWhoAmI, type MetaAdAccountInfo, type MetaGet } from '../meta/sync';
 
 /** Stored server side only: the token never goes to the browser. */
@@ -1810,6 +1810,42 @@ export function createBackend(store: DocStore, services: Services, who: () => Pr
       };
       await store.put('metaads', clientId, account, { clientId });
       return wait({ rows: r.rows, replaced: r.replaced, campaigns: r.campaigns, from: r.from, to: r.to });
+    },
+    async getMetaOverview(from, to) {
+      await admin();
+      const today = new Date().toISOString().slice(0, 10);
+      const end = cleanDay(to) ?? today;
+      const start = cleanDay(from) ?? new Date(Date.parse(`${end}T12:00:00Z`) - 29 * 864e5).toISOString().slice(0, 10);
+      if (start > end) throw new AccessError('The start date is after the end date.', 400);
+      const len = Math.round((Date.parse(`${end}T12:00:00Z`) - Date.parse(`${start}T12:00:00Z`)) / 864e5) + 1;
+      const prevTo = new Date(Date.parse(`${start}T12:00:00Z`) - 864e5).toISOString().slice(0, 10);
+      const prevFrom = new Date(Date.parse(`${prevTo}T12:00:00Z`) - (len - 1) * 864e5).toISOString().slice(0, 10);
+      const [clients, accounts] = await Promise.all([store.list<ClientRec>('client'), store.list<MetaAdsAccount>('metaads')]);
+      const acct = new Map(accounts.map((a) => [a.clientId, a]));
+      const out: MetaOverviewClient[] = [];
+      for (const c of clients) {
+        const rows = await store.list<AdRow>('adrow', { clientId: c.id });
+        const a = acct.get(c.id);
+        const linked = linksOf(a).length > 0;
+        if (!rows.length && !linked) continue;
+        const [settings, leads, funnels] = await Promise.all([
+          store.list<AdCampaign>('adcampaign', { clientId: c.id }), store.list<Lead>('lead', { clientId: c.id }), store.list<Funnel>('funnel', { clientId: c.id }),
+        ]);
+        const account: MetaAdsAccount = a ?? { clientId: c.id, currency: 'GBP', connected: false };
+        const fl = funnels.map((f) => ({ id: f.id, name: f.name }));
+        const now = adsReport(account, rows, settings, leads, fl, start, end);
+        const before = adsReport(account, rows, settings, leads, fl, prevFrom, prevTo);
+        out.push({
+          clientId: c.id, name: c.name, currency: account.currency, linked,
+          lastSyncAt: a?.lastSyncAt, lastSyncError: a?.lastSyncError,
+          totals: now.totals, out: now.out, days: now.days,
+          prev: { spend: before.totals.spend, leads: before.out.leads, cpl: before.out.cpl, roas: before.out.roas, booked: before.out.booked, revenue: before.out.revenue },
+          campaigns: now.campaigns.filter((x) => x.m.spend > 0 || x.out.leads > 0).slice(0, 15).map((x) => ({
+            name: x.name, status: x.status, spend: x.m.spend, leads: x.out.leads, cpl: x.out.cpl, booked: x.out.booked, revenue: x.out.revenue, roas: x.out.roas, results: x.m.results, ctr: x.m.ctr,
+          })),
+        });
+      }
+      return wait({ from: start, to: end, prevFrom, prevTo, clients: out.sort((x, y) => y.totals.spend - x.totals.spend || x.name.localeCompare(y.name)) } satisfies MetaOverview);
     },
     async getMetaConnection() {
       await admin();

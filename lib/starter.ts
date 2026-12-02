@@ -38,6 +38,10 @@ export const STARTER_CLIENTS: StarterClient[] = [
   { id: 'rebuild', slug: 'rebuild', name: 'Rebuild', contactName: 'James Haskell', repo: 'repshealth/rebuild', branch: 'main' },
   { id: 'kim-weston', slug: 'kim-weston', name: 'Kim Weston', contactName: 'Kim Weston', repo: 'repshealth/kimwestoncalories', branch: 'main' },
   { id: 'apex', slug: 'apex', name: 'Apex', contactName: 'Rory', repo: 'repshealth/apex', branch: 'main' },
+  // Accounts for Meta ads and leads only (no website on the dashboard yet).
+  { id: 'rose-healthy-habits', slug: 'rose-healthy-habits', name: 'Rose Healthy Habits', contactName: 'Rose' },
+  { id: 'impact-coaching', slug: 'impact-coaching', name: 'Impact Coaching', contactName: 'Paul Smith' },
+  { id: 'final-form-physique', slug: 'final-form-physique', name: 'Final Form Physique', contactName: 'Final Form Physique' },
   // James's own private 1-1 consulting page. Its application form posts here as client "james".
   { id: 'james', slug: 'james', name: 'James', contactName: 'James', repo: 'repshealth/fitpreneurjames', branch: 'main' },
   // The REPS Health website (repshealth.com, hosted on Firebase). Every form on it posts here as client "reps-website".

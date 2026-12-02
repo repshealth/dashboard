@@ -1000,3 +1000,9 @@ a.btn.sv-live:hover{background:var(--tint)}
 .st-src-sa{gap:10px;align-items:center;flex-wrap:wrap}
 .st-src-sa code{background:var(--soft);padding:4px 8px;border-radius:6px;font-size:12px;word-break:break-all}
 .st-src-sa .ob-link,.st-src-row .ob-link{margin-top:0}
+.mc-auto{max-width:720px}
+.mc-auto-list{display:flex;flex-direction:column;gap:6px;max-height:420px;overflow-y:auto;margin:6px 0 12px;padding:2px}
+.mc-auto-row{display:grid;grid-template-columns:minmax(140px,220px) 1fr;gap:12px;align-items:center;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--panel)}
+.mc-auto-row.on{border-color:var(--accent);background:var(--tint)}
+.mc-auto-row select{padding:6px 8px}
+@media (max-width:560px){.mc-auto-row{grid-template-columns:1fr}}

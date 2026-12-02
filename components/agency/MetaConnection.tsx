@@ -22,6 +22,7 @@ export default function MetaConnection() {
   const [adding, setAdding] = useState(false);
   const [linkFor, setLinkFor] = useState<string | null>(null);
   const [q, setQ] = useState('');
+  const [auto, setAuto] = useState(false);
 
   const load = useCallback(async () => {
     try { setC(await backend.getMetaConnection()); } catch (e) { setErr(e instanceof Error ? e.message : 'Could not load the Meta connections.'); }
@@ -67,6 +68,7 @@ export default function MetaConnection() {
         {anyConn && (
           <div className="actions">
             <button type="button" className="btn" disabled={busy !== null} onClick={() => run('refresh', async () => { setC(await backend.refreshMetaAccounts()); toast('Ad account lists refreshed.'); })}>{busy === 'refresh' ? 'Refreshing…' : 'Refresh accounts'}</button>
+            {c.clients.some((x) => !x.links.length) && <button type="button" className="btn" disabled={busy !== null} onClick={() => setAuto(true)}>Link all clients</button>}
             {linkedClients > 0 && <button type="button" className="btn gold" disabled={busy !== null} onClick={syncAll}>{busy === 'all' ? 'Syncing…' : `Sync all ${linkedClients}`}</button>}
           </div>
         )}
@@ -136,6 +138,7 @@ export default function MetaConnection() {
         </section>
       )}
 
+      {auto && <AutoLink c={c} onClose={() => setAuto(false)} onDone={async () => { setAuto(false); await load(); }} />}
       {target && (
         <LinkAccount client={target} connections={c.connections} onClose={() => setLinkFor(null)}
           onLinked={async (next) => {
@@ -251,6 +254,74 @@ export function LinkAccount({ client, connections, onClose, onLinked }: {
         <div className="cp-a">
           <button type="button" className="btn" onClick={onClose}>Cancel</button>
           <button type="button" className="btn gold" disabled={!pick || busy} onClick={save}>{busy ? 'Linking…' : linkedHere.has(pick?.accountId ?? '') ? 'Save' : 'Link'}</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+const GENERIC = new Set(['ltd', 'limited', 'the', 'and', 'ads', 'ad', 'account', 'accounts', 'fitness', 'fit', 'coaching', 'coach', 'official', 'uk', 'co', 'com', 'meta', 'facebook', 'instagram', 'business', 'manager', 'health', 'training']);
+const words = (s: string) => s.toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').split(/\s+/).filter((w) => w.length > 2 && !GENERIC.has(w));
+const compact = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '');
+/** How well an ad account's name (and business) fits a client's name: 0 means not at all. */
+function fit(client: string, name: string, business = '') {
+  const cw = words(client), aw = new Set([...words(name), ...words(business)]);
+  if (!cw.length) return 0;
+  const shared = cw.filter((w) => aw.has(w)).length;
+  const cc = compact(client), ac = compact(`${name}${business}`);
+  return shared / cw.length + (cc.length > 3 && (ac.includes(cc) || cc.includes(compact(name))) ? 1 : 0);
+}
+
+/**
+ * Links every unlinked client in one go: suggests the ad account whose name best matches each
+ * client, lets the team check or change each one, then links and syncs them all.
+ */
+function AutoLink({ c, onClose, onDone }: { c: MetaConnectionPublic; onClose: () => void; onDone: () => void }) {
+  const { toast } = useData();
+  const accounts = useMemo(() => c.connections.flatMap((k) => k.accounts.map((a) => ({ ...a, connectionId: k.id, key: `${k.id}|${a.id}` }))), [c]);
+  const unlinked = useMemo(() => c.clients.filter((x) => !x.links.length), [c]);
+  const [pick, setPick] = useState<Record<string, string>>(() => {
+    const out: Record<string, string> = {};
+    for (const x of unlinked) {
+      const ranked = accounts.map((a) => ({ a, s: fit(x.clientName, a.name, a.business) })).filter((r) => r.s >= 0.5).sort((p, q) => q.s - p.s);
+      if (ranked[0] && (!ranked[1] || ranked[0].s > ranked[1].s)) out[x.clientId] = ranked[0].a.key;
+    }
+    return out;
+  });
+  const [progress, setProgress] = useState<string | null>(null);
+  const chosen = unlinked.filter((x) => pick[x.clientId]);
+  const run = async () => {
+    let ok = 0; const failed: string[] = [];
+    for (const [i, x] of chosen.entries()) {
+      setProgress(`Linking ${i + 1} of ${chosen.length}: ${x.clientName}`);
+      const [connectionId, accountId] = pick[x.clientId].split('|');
+      try { await backend.linkMetaAccount(x.clientId, { connectionId, accountId }); await backend.syncMetaAds(x.clientId); ok++; }
+      catch { failed.push(x.clientName); }
+    }
+    setProgress(null);
+    toast(failed.length ? `Linked ${ok}. Couldn’t finish ${failed.join(', ')}: try them one by one.` : `Linked and synced ${ok} client${ok === 1 ? '' : 's'}.`);
+    onDone();
+  };
+  return (
+    <div className="modal-bg" onClick={(e) => { if (e.target === e.currentTarget && !progress) onClose(); }}>
+      <div className="modal lg-modal mc-modal mc-auto" role="dialog" aria-modal="true" aria-labelledby="mc-auto-t">
+        <div id="mc-auto-t" className="m-t">Link all clients</div>
+        <p className="sub">Each client is matched to the ad account with the closest name. Check the matches, change any that are wrong, and leave “Skip” where a client has no ads yet.</p>
+        <div className="mc-auto-list">
+          {unlinked.map((x) => (
+            <label key={x.clientId} className={`mc-auto-row${pick[x.clientId] ? ' on' : ''}`}>
+              <span className="mc-client">{x.clientName}</span>
+              <select className="ob-input" value={pick[x.clientId] ?? ''} disabled={Boolean(progress)} onChange={(e) => setPick({ ...pick, [x.clientId]: e.target.value })} aria-label={`Ad account for ${x.clientName}`}>
+                <option value="">Skip</option>
+                {accounts.map((a) => <option key={a.key} value={a.key}>{a.name} ({a.id}){c.connections.length > 1 ? ` · ${c.connections.find((k) => k.id === a.connectionId)?.label}` : ''}</option>)}
+              </select>
+            </label>
+          ))}
+        </div>
+        <p className="ap-hint">Linking pulls in each client&apos;s last 90 days, so this can take a minute. For an ad account shared by several clients, link those clients one by one with a campaign filter instead.</p>
+        <div className="cp-a">
+          <button type="button" className="btn" onClick={onClose} disabled={Boolean(progress)}>Cancel</button>
+          <button type="button" className="btn gold" disabled={!chosen.length || Boolean(progress)} onClick={run}>{progress ?? `Link ${chosen.length} client${chosen.length === 1 ? '' : 's'}`}</button>
         </div>
       </div>
     </div>

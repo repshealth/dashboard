@@ -1,5 +1,5 @@
 import type { DocStore } from '../backend/store';
-import type { Lead, LeadEvent, StageId } from '../types';
+import type { Lead, LeadEvent, SourceId, StageId } from '../types';
 import { fmtCall, type CalendlySettings, type LeadBooking } from './types';
 
 /**
@@ -20,9 +20,14 @@ export interface CalendlyCtx {
   /** Calls the Calendly API with the client's token. */
   api?(method: string, url: string, body?: unknown): Promise<Obj>;
   meta: { lead: (l: Lead) => { clientId?: string | null; key?: string | null; sort?: string | null } };
+  /** The booking tool's name and lead source. Calendly unless set (Acuity reuses this code). */
+  provider?: { label: string; source: SourceId };
 }
 
-const event = (newId: () => string, label: string): LeadEvent => ({ id: newId(), label, source: 'Calendly', at: new Date().toISOString() });
+const label = (c: CalendlyCtx) => c.provider?.label ?? 'Calendly';
+const sourceOf = (c: CalendlyCtx): SourceId => c.provider?.source ?? 'calendly';
+
+const event = (c: CalendlyCtx, text: string): LeadEvent => ({ id: c.newId(), label: text, source: label(c), at: new Date().toISOString() });
 
 /** Stages a booking can move someone out of. Purchased leads stay where they are. */
 const MOVABLE: StageId[] = ['new', 'nurture', 'call', 'showed', 'lost'];
@@ -42,7 +47,7 @@ async function findOrCreate(c: CalendlyCtx, who: { email: string; name: string; 
   if (found) return { lead: found.doc, created: false };
   const lead: Lead = {
     id: c.newId(), clientId: c.clientId, name: who.name || email, email, phone: who.phone || undefined,
-    source: 'calendly', form: `Calendly · ${who.eventName}`, stage: 'new', firstSeen: new Date().toISOString(), value: 0,
+    source: sourceOf(c), form: `${label(c)} · ${who.eventName}`, stage: 'new', firstSeen: new Date().toISOString(), value: 0,
     answers: [], submissions: [], events: [],
   };
   await c.store.put('lead', lead.id, lead, c.meta.lead(lead));
@@ -71,7 +76,7 @@ async function book(c: CalendlyCtx, inv: Obj, ev: Obj, opts: { imported?: boolea
     if (opts.imported && l.booking?.inviteeUri === booking.inviteeUri) return;
     l.booking = booking;
     l.calendly = `${eventName} · ${when}`;
-    l.detail = `Calendly · ${eventName}`;
+    l.detail = `${label(c)} · ${eventName}`;
     if (!l.phone && phone) l.phone = phone;
     if (!l.utm && str(tracking.utm_campaign)) l.utm = str(tracking.utm_campaign);
     if (MOVABLE.includes(l.stage)) {
@@ -80,10 +85,10 @@ async function book(c: CalendlyCtx, inv: Obj, ev: Obj, opts: { imported?: boolea
       else { l.stage = 'call'; l.attended = null; }
     }
     if (qa.length) {
-      const form = `Calendly · ${eventName}`;
-      l.submissions = [{ form, source: 'calendly', at: str(inv.created_at) || new Date().toISOString(), answers: qa }, ...(l.submissions ?? []).filter((x) => x.form !== form)];
+      const form = `${label(c)} · ${eventName}`;
+      l.submissions = [{ form, source: sourceOf(c), at: str(inv.created_at) || new Date().toISOString(), answers: qa }, ...(l.submissions ?? []).filter((x) => x.form !== form)];
     }
-    l.events.unshift(event(c.newId, `${opts.imported ? 'Booked (imported)' : 'Booked'} ${eventName} for ${when}`));
+    l.events.unshift(event(c, `${opts.imported ? 'Booked (imported)' : 'Booked'} ${eventName} for ${when}`));
   }, c.meta.lead);
   return `${str(inv.name) || email} booked ${eventName} for ${when}.`;
 }
@@ -102,7 +107,7 @@ async function cancel(c: CalendlyCtx, inv: Obj, ev: Obj) {
     l.booking = { ...(l.booking ?? { name: eventName, start: str(ev.start_time), inviteeUri: str(inv.uri), eventUri: str(ev.uri) }), status: 'cancelled', cancelReason: reason || undefined };
     l.calendly = `${eventName} · cancelled`;
     if (l.stage === 'call') l.stage = 'nurture';
-    l.events.unshift(event(c.newId, `Cancelled ${eventName}${reason ? `: ${reason}` : ''}`));
+    l.events.unshift(event(c, `Cancelled ${eventName}${reason ? `: ${reason}` : ''}`));
   }, c.meta.lead);
   return `${lead.name} cancelled ${eventName}.`;
 }
@@ -120,11 +125,11 @@ async function noShow(c: CalendlyCtx, inviteeUri: string, marked: boolean) {
       if (MOVABLE.includes(l.stage)) l.stage = 'showed';
       l.attended = false;
       if (l.booking) l.booking.status = 'no-show';
-      l.events.unshift(event(c.newId, `Marked as a no-show for ${l.booking?.name ?? 'their call'}`));
+      l.events.unshift(event(c, `Marked as a no-show for ${l.booking?.name ?? 'their call'}`));
     } else {
       l.attended = null;
       if (l.booking?.status === 'no-show') l.booking.status = 'past';
-      l.events.unshift(event(c.newId, 'No-show mark removed in Calendly'));
+      l.events.unshift(event(c, `No-show mark removed in ${label(c)}`));
     }
   }, c.meta.lead);
   return marked ? `${lead.name} marked as a no-show.` : `${lead.name}'s no-show mark removed.`;

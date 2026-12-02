@@ -172,7 +172,7 @@ export async function checkLogin(store: DocStore, email: string, password: strin
   return found.doc;
 }
 
-const SOURCE_FORM: Record<string, string> = { quiz: 'Quiz', magnet: 'Lead magnet', survey: 'Survey', ads: 'Ad form', news: 'Newsletter', prereg: 'Pre-registration', stripe: 'Stripe checkout', calendly: 'Calendly booking' };
+const SOURCE_FORM: Record<string, string> = { quiz: 'Quiz', magnet: 'Lead magnet', survey: 'Survey', ads: 'Ad form', news: 'Newsletter', prereg: 'Pre-registration', stripe: 'Stripe checkout', calendly: 'Calendly booking', acuity: 'Acuity booking' };
 
 /**
  * The lead forms on a site's pages, by the name each one sends with its leads: a `form: '…'`

@@ -3,7 +3,7 @@ import type { SiteSpec } from './site/spec';
 import type { LeadPayments } from './stripe/types';
 import type { LeadBooking } from './calendly/types';
 
-export type SourceId = 'quiz' | 'magnet' | 'survey' | 'ads' | 'news' | 'prereg' | 'stripe' | 'calendly';
+export type SourceId = 'quiz' | 'magnet' | 'survey' | 'ads' | 'news' | 'prereg' | 'stripe' | 'calendly' | 'acuity';
 export type StageId = 'new' | 'nurture' | 'call' | 'showed' | 'purchased' | 'lost';
 export type Device = 'desktop' | 'mobile';
 /** draft = generated from onboarding and only visible to the REPS team. */

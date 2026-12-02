@@ -290,6 +290,15 @@ Each client's Calendly connects from their **Leads** page (agency only): press *
 - Tick which call types count; **Import recent bookings** pulls in the last 60 days and anything coming up.
 - Calendly only sends booking updates on paid plans (Standard or above).
 
+## Acuity (one client)
+
+For the one client who books calls with Acuity Scheduling (By The Molecule), bookings come in at `/api/acuity/<client-slug>` and move leads exactly like Calendly: booked → **Call booked**, cancelled → **Nurturing**, a no-show → **Showed / No-show**. People who book without filling in a form become new leads with the source Acuity. There's no screen for it; it's switched on with Cloudflare settings:
+
+1. In Cloudflare, add `ACUITY_CLIENT` (plain setting) = the client's slug, e.g. `by-the-molecule`, and the secrets `ACUITY_USER_ID` and `ACUITY_API_KEY` from the client's Acuity (Integrations, API).
+2. In their Acuity (Integrations, API, Webhooks), paste `https://<dashboard>/api/acuity/by-the-molecule` for **Appointment scheduled**, **rescheduled**, **canceled** and **changed**.
+
+Each update is signature-checked with the API key and only applied once. Until the settings are added, the address accepts updates and ignores them.
+
 ## Next steps
 
 - **Stripe webhook** at `/api/stripe`: payments move leads to Purchased and fill in revenue.

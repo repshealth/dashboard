@@ -55,7 +55,7 @@ async function fakeMetaGet(token: string, pathOrUrl: string): Promise<Record<str
     names.forEach((campaign, ci) => ['Reel', 'Carousel'].forEach((ad) => {
       const spend = (ci ? 4 : 16) * (0.7 + rnd() * 0.6);
       const impressions = Math.round(spend * 110), clicks = Math.round(impressions * 0.014), leads = Math.round(clicks * 0.18);
-      data.push({ date_start: d.toISOString().slice(0, 10), campaign_name: campaign, adset_name: 'Broad UK 25-50', ad_name: ad, spend: spend.toFixed(2), impressions: String(impressions), reach: String(Math.round(impressions * 0.82)), inline_link_clicks: String(clicks), actions: leads ? [{ action_type: 'lead', value: String(leads) }] : [] });
+      data.push({ date_start: d.toISOString().slice(0, 10), campaign_name: campaign, adset_name: 'Broad UK 25-50', ad_name: ad, spend: spend.toFixed(2), impressions: String(impressions), reach: String(Math.round(impressions * 0.82)), inline_link_clicks: String(clicks), actions: leads ? [{ action_type: 'lead', value: String(leads) }] : [], instagram_profile_follow: String(Math.round(clicks * 0.06)) });
     }));
   }
   return { data };

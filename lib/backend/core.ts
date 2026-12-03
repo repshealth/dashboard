@@ -723,7 +723,7 @@ export function createBackend(store: DocStore, services: Services, who: () => Pr
         id: `${clientId}~${date}~${shortHash(`${account ? `${account.id}|` : ''}${campaign}|${adset}|${ad}`)}`, clientId, date, ...(account ? { account: account.id } : {}),
         ...(cleanDay(r.endDate) && cleanDay(r.endDate) !== date ? { endDate: cleanDay(r.endDate) } : {}),
         campaign, adset, ad, spend: n(r.spend), impressions: n(r.impressions), reach: n(r.reach), clicks: n(r.clicks),
-        results: n(r.results), resultType: t(r.resultType, 60) || undefined, metaLeads: n(r.metaLeads), purchases: n(r.purchases), value: n(r.value),
+        results: n(r.results), resultType: t(r.resultType, 60) || undefined, metaLeads: n(r.metaLeads), purchases: n(r.purchases), ...(n(r.follows) ? { follows: n(r.follows) } : {}), value: n(r.value),
         delivery: t(r.delivery, 40) || undefined, importedAt: now,
       });
     }
@@ -1839,9 +1839,9 @@ export function createBackend(store: DocStore, services: Services, who: () => Pr
           clientId: c.id, name: c.name, currency: account.currency, linked,
           lastSyncAt: a?.lastSyncAt, lastSyncError: a?.lastSyncError,
           totals: now.totals, out: now.out, days: now.days,
-          prev: { spend: before.totals.spend, leads: before.out.leads, cpl: before.out.cpl, roas: before.out.roas, booked: before.out.booked, revenue: before.out.revenue },
+          prev: { spend: before.totals.spend, leads: before.out.leads, cpl: before.out.cpl, roas: before.out.roas, booked: before.out.booked, revenue: before.out.revenue, follows: before.totals.follows },
           campaigns: now.campaigns.filter((x) => x.m.spend > 0 || x.out.leads > 0).slice(0, 15).map((x) => ({
-            name: x.name, status: x.status, spend: x.m.spend, leads: x.out.leads, cpl: x.out.cpl, booked: x.out.booked, revenue: x.out.revenue, roas: x.out.roas, results: x.m.results, ctr: x.m.ctr,
+            name: x.name, status: x.status, spend: x.m.spend, leads: x.out.leads, cpl: x.out.cpl, booked: x.out.booked, revenue: x.out.revenue, roas: x.out.roas, results: x.m.results, ctr: x.m.ctr, follows: x.m.follows,
           })),
         });
       }

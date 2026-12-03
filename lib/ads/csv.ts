@@ -88,6 +88,8 @@ export function readAdsExport(text: string): AdImport {
     purchases: col('purchases', /^website purchases$/),
     value: col(/^purchases? conversion value/, /^website purchases conversion value/),
     delivery: col('campaign delivery', 'ad set delivery', 'ad delivery', 'delivery'),
+    igFollows: col('instagram follows', 'instagram profile follows'),
+    likes: col('page likes', 'facebook likes', 'follows or likes'),
   };
   if (c.campaign < 0) throw new Error('Couldn’t find a "Campaign name" column. In Ads Manager, export from the Campaigns, Ad sets or Ads tab.');
   if (c.spend < 0) throw new Error('Couldn’t find an "Amount spent" column. Add it to the columns before exporting.');
@@ -110,6 +112,7 @@ export function readAdsExport(text: string): AdImport {
       spend: num(r[c.spend]), impressions: num(r[c.impressions]), reach: num(r[c.reach]), clicks: num(r[c.clicks]),
       results: num(r[c.results]), resultType: c.resultType >= 0 ? (r[c.resultType] ?? '').trim().slice(0, 60) || undefined : undefined,
       metaLeads: num(r[c.leads]), purchases: num(r[c.purchases]), value: num(r[c.value]),
+      follows: num(r[c.igFollows]) + num(r[c.likes]),
       delivery: c.delivery >= 0 ? (r[c.delivery] ?? '').trim().slice(0, 40) || undefined : undefined,
     });
   }

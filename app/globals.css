@@ -1031,3 +1031,6 @@ a.btn.sv-live:hover{background:var(--tint)}
 .view .mo-cols+.fn-panel{margin-top:0}
 .mo-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .mo-actions{flex-wrap:nowrap}.mo-actions .mo-pick{width:auto;max-width:260px}
+.ad-deliv.seven{grid-template-columns:repeat(7,1fr)}
+.ad-deliv b small{font-size:11px;font-weight:600;color:var(--dim)}
+@media (max-width:900px){.ad-deliv.seven{grid-template-columns:repeat(2,1fr)}.ad-deliv.seven div{border-left:0;border-top:1px solid var(--line)}.ad-deliv.seven div:nth-child(even){border-left:1px solid var(--line)}.ad-deliv.seven div:nth-child(-n+2){border-top:0}.ad-deliv.seven div:last-child:nth-child(odd){grid-column:1 / -1}}

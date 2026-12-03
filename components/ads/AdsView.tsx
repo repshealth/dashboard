@@ -114,7 +114,7 @@ export default function AdsView() {
               <table className="ad-table">
                 <thead><tr>
                   <th>CAMPAIGN</th><th className="num">SPENT</th><th className="num">IMPR.</th><th className="num">CTR</th><th className="num">CPC</th>
-                  <th className="num" title="Meta's own count for the campaign's goal">META RESULTS</th><th className="num" title="Leads in the dashboard whose utm_campaign matches">LEADS</th><th className="num">CPL</th><th className="num">CALLS</th><th className="num">SALES</th><th className="num">ROAS</th>
+                  <th className="num" title="Meta's own count for the campaign's goal">META RESULTS</th><th className="num" title="Leads in the dashboard whose utm_campaign matches">LEADS</th><th className="num">CPL</th><th className="num">CALLS</th><th className="num">SALES</th><th className="num">ROAS</th><th className="num" title="Instagram follows and Facebook Page likes">FOLLOWERS</th>
                 </tr></thead>
                 <tbody>
                   {r.campaigns.map((c) => (
@@ -222,9 +222,10 @@ function Delivery({ m, cur }: { m: AdMetrics; cur: string }) {
     ['CTR', pct(m.ctr), 'Link clicks ÷ impressions'],
     ['CPC', m.cpc == null ? '–' : money(m.cpc, cur), 'Cost per link click'],
     ['CPM', m.cpm == null ? '–' : money(m.cpm, cur), 'Cost per 1,000 impressions'],
+    ['New followers', `${int(m.follows)}${m.follows ? ` · ${money(m.spend / m.follows, cur)} each` : ''}`, 'Instagram follows and Facebook Page likes from the ads'],
   ];
   return (
-    <div className="ad-deliv">
+    <div className="ad-deliv seven">
       {items.map(([l, v, t]) => <div key={l} title={t}><span>{l}</span><b>{v}</b></div>)}
     </div>
   );
@@ -301,9 +302,10 @@ function CampaignRows({ c, open, onToggle, money: $, admin, onEdit }: { c: AdCam
         <td className="num">{c.out.booked}</td>
         <td className="num">{c.out.revenue ? $(c.out.revenue) : '–'}</td>
         <td className="num">{c.out.roas == null ? '–' : `${c.out.roas.toFixed(2)}x`}</td>
+        <td className="num">{m.follows ? int(m.follows) : '–'}</td>
       </tr>
       {open && (
-        <tr className="ad-open"><td colSpan={11}>
+        <tr className="ad-open"><td colSpan={12}>
           <div className="ad-detail">
             <div className="ad-detail-h">
               <span>{c.first ? `Results from ${fmtDay(c.first)} to ${fmtDay(c.last)}` : 'No results in this range'}{c.settings?.utm ? ` · matches leads tagged ${c.settings.utm}` : ''}</span>
@@ -316,7 +318,7 @@ function CampaignRows({ c, open, onToggle, money: $, admin, onEdit }: { c: AdCam
             {c.settings?.notes && <p className="ap-hint">{c.settings.notes}</p>}
             {!c.adsets.length ? <p className="cm-none">No ad set breakdown. Export from the Ads tab in Ads Manager to see each ad set and ad.</p> : (
               <table className="ad-table ad-inner">
-                <thead><tr><th>AD SET / AD</th><th className="num">SPENT</th><th className="num">IMPR.</th><th className="num">CLICKS</th><th className="num">CTR</th><th className="num">CPC</th><th className="num">META RESULTS</th><th className="num">COST / RESULT</th></tr></thead>
+                <thead><tr><th>AD SET / AD</th><th className="num">SPENT</th><th className="num">IMPR.</th><th className="num">CLICKS</th><th className="num">CTR</th><th className="num">CPC</th><th className="num">META RESULTS</th><th className="num">COST / RESULT</th><th className="num">FOLLOWERS</th></tr></thead>
                 <tbody>
                   {c.adsets.map((s) => (
                     <SetRows key={s.name} s={s} money={$} />
@@ -335,7 +337,7 @@ function SetRows({ s, money: $ }: { s: AdCampaignReport['adsets'][number]; money
   const line = (name: string, m: AdMetrics, cls: string) => (
     <tr className={cls} key={cls + name}>
       <td>{name}</td><td className="num">{$(m.spend)}</td><td className="num">{int(m.impressions)}</td><td className="num">{int(m.clicks)}</td>
-      <td className="num">{pct(m.ctr)}</td><td className="num">{$(m.cpc)}</td><td className="num">{m.results ? int(m.results) : '–'}</td><td className="num">{m.results ? $(m.spend / m.results) : '–'}</td>
+      <td className="num">{pct(m.ctr)}</td><td className="num">{$(m.cpc)}</td><td className="num">{m.results ? int(m.results) : '–'}</td><td className="num">{m.results ? $(m.spend / m.results) : '–'}</td><td className="num">{m.follows ? int(m.follows) : '–'}</td>
     </tr>
   );
   return <>{line(s.name, s.m, 'ad-set')}{s.ads.map((a) => line(a.name, a.m, 'ad-ad'))}</>;

@@ -24,6 +24,8 @@ export interface AdRow {
   metaLeads: number;
   purchases: number;
   value: number; // purchase conversion value
+  /** New followers from the ad: Instagram profile follows plus Facebook Page likes. */
+  follows?: number;
   delivery?: string;
   importedAt: string;
   /** The Meta ad account it came from, for rows synced from Meta. */
@@ -94,6 +96,7 @@ export interface AdMetrics {
   metaLeads: number;
   purchases: number;
   value: number;
+  follows: number;
   ctr: number | null;
   cpc: number | null;
   cpm: number | null;
@@ -128,9 +131,9 @@ export interface MetaOverviewClient {
   lastSyncError?: string;
   totals: AdMetrics;
   out: AdOutcome;
-  prev: { spend: number; leads: number; cpl: number | null; roas: number | null; booked: number; revenue: number };
+  prev: { spend: number; leads: number; cpl: number | null; roas: number | null; booked: number; revenue: number; follows: number };
   days: { date: string; spend: number; clicks: number; leads: number }[];
-  campaigns: { name: string; status: AdStatus; spend: number; leads: number; cpl: number | null; booked: number; revenue: number; roas: number | null; results: number; ctr: number | null }[];
+  campaigns: { name: string; status: AdStatus; spend: number; leads: number; cpl: number | null; booked: number; revenue: number; roas: number | null; results: number; ctr: number | null; follows: number }[];
 }
 export interface MetaOverview { from: string; to: string; prevFrom: string; prevTo: string; clients: MetaOverviewClient[] }
 

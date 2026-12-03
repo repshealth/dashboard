@@ -59,8 +59,13 @@ const BUYS = ['omni_purchase', 'purchase', 'offsite_conversion.fb_pixel_purchase
 /** Day-by-day results for every ad in the account between two dates (YYYY-MM-DD). */
 export async function metaInsights(get: MetaGet, token: string, accountId: string, since: string, until: string): Promise<AdRowInput[]> {
   const range = encodeURIComponent(JSON.stringify({ since, until }));
-  const fields = 'campaign_name,adset_name,ad_name,spend,impressions,reach,inline_link_clicks,actions,action_values';
-  const list = await all(get, token, `/act_${accountId}/insights?level=ad&time_increment=1&time_range=${range}&fields=${fields}&limit=500`);
+  const base = 'campaign_name,adset_name,ad_name,spend,impressions,reach,inline_link_clicks,actions,action_values';
+  const url = (fields: string) => `/act_${accountId}/insights?level=ad&time_increment=1&time_range=${range}&fields=${fields}&limit=500`;
+  // Instagram follows from ads is a newer field; if Meta doesn't know it for this account, carry on without it.
+  const list = await all(get, token, url(`${base},instagram_profile_follow`)).catch((e) => {
+    if (/instagram_profile_follow|nonexisting field|invalid.*field/i.test(String(e?.message ?? e))) return all(get, token, url(base));
+    throw e;
+  });
   return list.map((r) => {
     const metaLeads = sumOf(r.actions, LEADS);
     const purchases = sumOf(r.actions, BUYS);
@@ -77,6 +82,7 @@ export async function metaInsights(get: MetaGet, token: string, accountId: strin
       resultType: metaLeads ? 'Leads' : purchases ? 'Purchases' : undefined,
       metaLeads,
       purchases,
+      follows: (Number(r.instagram_profile_follow) || sumOf(r.actions, ['instagram_profile_follow', 'onsite_conversion.instagram_profile_follow'])) + sumOf(r.actions, ['like']),
       value: sumOf(r.action_values, BUYS),
     };
   });

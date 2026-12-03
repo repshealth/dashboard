@@ -8,7 +8,7 @@ import { money } from '@/lib/stripe/types';
 import { AD_STATUS, type MetaOverview, type MetaOverviewClient } from '@/lib/ads/types';
 
 type Range = '7' | '30' | '90';
-type SortKey = 'name' | 'spend' | 'leads' | 'cpl' | 'booked' | 'revenue' | 'roas' | 'ctr';
+type SortKey = 'name' | 'spend' | 'leads' | 'cpl' | 'booked' | 'revenue' | 'roas' | 'ctr' | 'follows';
 const today = () => new Date().toISOString().slice(0, 10);
 const daysAgo = (n: number) => new Date(Date.now() - n * 864e5).toISOString().slice(0, 10);
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -53,15 +53,15 @@ export default function MetaOverviewPage() {
     const sum = (f: (c: MetaOverviewClient) => number) => shown.reduce((s, c) => s + f(c), 0);
     const spend = sum((c) => c.totals.spend), impressions = sum((c) => c.totals.impressions), clicks = sum((c) => c.totals.clicks);
     const leads = sum((c) => c.out.leads), booked = sum((c) => c.out.booked), revenue = sum((c) => c.out.revenue), bought = sum((c) => c.out.bought);
-    const results = sum((c) => c.totals.results), metaLeads = sum((c) => c.totals.metaLeads);
-    const p = { spend: sum((c) => c.prev.spend), leads: sum((c) => c.prev.leads), booked: sum((c) => c.prev.booked), revenue: sum((c) => c.prev.revenue) };
+    const results = sum((c) => c.totals.results), metaLeads = sum((c) => c.totals.metaLeads), follows = sum((c) => c.totals.follows);
+    const p = { spend: sum((c) => c.prev.spend), leads: sum((c) => c.prev.leads), booked: sum((c) => c.prev.booked), revenue: sum((c) => c.prev.revenue), follows: sum((c) => c.prev.follows) };
     const dayMap = new Map<string, { date: string; spend: number; leads: number; clicks: number }>();
     for (const c of shown) for (const d of c.days) {
       const x = dayMap.get(d.date) ?? { date: d.date, spend: 0, leads: 0, clicks: 0 };
       x.spend += d.spend; x.leads += d.leads; x.clicks += d.clicks; dayMap.set(d.date, x);
     }
     return {
-      spend, impressions, clicks, leads, booked, revenue, bought, results, metaLeads,
+      spend, impressions, clicks, leads, booked, revenue, bought, results, metaLeads, follows, costPerFollow: ratio(spend, follows),
       cpl: ratio(spend, leads), roas: spend ? revenue / spend : null, ctr: ratio(clicks, impressions), cpc: ratio(spend, clicks), cpm: impressions ? (spend / impressions) * 1000 : null,
       costPerCall: ratio(spend, booked),
       prev: { ...p, cpl: ratio(p.spend, p.leads), roas: p.spend ? p.revenue / p.spend : null },
@@ -93,6 +93,7 @@ export default function MetaOverviewPage() {
         case 'revenue': return c.out.revenue;
         case 'roas': return c.out.roas ?? -1;
         case 'ctr': return c.totals.ctr ?? -1;
+        case 'follows': return c.totals.follows;
       }
     };
     return [...shown].sort((a, b) => { const x = val(a), y = val(b); const r = x < y ? -1 : x > y ? 1 : 0; return sort.desc ? -r : r; });
@@ -157,7 +158,8 @@ export default function MetaOverviewPage() {
             <div className="kpi"><div className="l">SALES</div><div className="v">{$(t.revenue)}</div><Delta now={t.revenue} before={t.prev.revenue} /></div>
             <div className="kpi"><div className="l">RETURN ON AD SPEND</div><div className="v">{t.roas == null ? '–' : `${t.roas.toFixed(2)}x`}</div><Delta now={t.roas} before={t.prev.roas} /></div>
           </div>
-          <div className="ad-deliv">
+          <div className="ad-deliv seven">
+            <div title="Instagram follows and Facebook Page likes from the ads"><span>New followers</span><b>{int(t.follows)}{t.costPerFollow != null ? <small> · {$(t.costPerFollow)} each</small> : null}</b><Delta now={t.follows} before={t.prev.follows} /></div>
             <div><span>Impressions</span><b>{int(t.impressions)}</b></div>
             <div><span>Link clicks</span><b>{int(t.clicks)}</b></div>
             <div><span>CTR</span><b>{pct(t.ctr)}</b></div>
@@ -210,7 +212,7 @@ export default function MetaOverviewPage() {
               <div className="ad-scroll">
                 <table className="ad-table mo-table">
                   <thead><tr>
-                    {th('name', 'CLIENT', false)}{th('spend', 'SPENT')}{th('leads', 'LEADS')}{th('cpl', 'CPL')}{th('booked', 'CALLS')}{th('revenue', 'SALES')}{th('roas', 'ROAS')}{th('ctr', 'CTR')}<th>LAST SYNC</th>
+                    {th('name', 'CLIENT', false)}{th('spend', 'SPENT')}{th('leads', 'LEADS')}{th('cpl', 'CPL')}{th('booked', 'CALLS')}{th('revenue', 'SALES')}{th('roas', 'ROAS')}{th('follows', 'FOLLOWERS')}{th('ctr', 'CTR')}<th>LAST SYNC</th>
                   </tr></thead>
                   <tbody>
                     {rows.map((c) => {
@@ -227,6 +229,7 @@ export default function MetaOverviewPage() {
                           <td className="num">{c.out.booked}</td>
                           <td className="num">{c.out.revenue ? $c(c.out.revenue) : '–'}</td>
                           <td className="num">{c.out.roas == null ? '–' : `${c.out.roas.toFixed(2)}x`}</td>
+                          <td className="num">{c.totals.follows ? int(c.totals.follows) : '–'} <Delta now={c.totals.follows} before={c.prev.follows} /></td>
                           <td className="num">{pct(c.totals.ctr)}</td>
                           <td className="mo-sync">{c.lastSyncError ? <span className="mc-err">Failed</span> : c.lastSyncAt ? fmtWhen(c.lastSyncAt) : c.linked ? 'Never' : 'Import'}</td>
                         </tr>
@@ -243,7 +246,7 @@ export default function MetaOverviewPage() {
             {!campaigns.length ? <p className="cm-none">No campaign spend in this range.</p> : (
               <div className="ad-scroll">
                 <table className="ad-table">
-                  <thead><tr><th>CAMPAIGN</th>{!only && <th>CLIENT</th>}<th className="num">SPENT</th><th className="num">CTR</th><th className="num">META RESULTS</th><th className="num">LEADS</th><th className="num">CPL</th><th className="num">CALLS</th><th className="num">ROAS</th></tr></thead>
+                  <thead><tr><th>CAMPAIGN</th>{!only && <th>CLIENT</th>}<th className="num">SPENT</th><th className="num">CTR</th><th className="num">META RESULTS</th><th className="num">LEADS</th><th className="num">CPL</th><th className="num">CALLS</th><th className="num">ROAS</th><th className="num">FOLLOWERS</th></tr></thead>
                   <tbody>
                     {campaigns.map((k) => (
                       <tr key={`${k.clientId}-${k.name}`}>
@@ -256,6 +259,7 @@ export default function MetaOverviewPage() {
                         <td className="num">{k.cpl == null ? '–' : money(k.cpl, k.cur)}</td>
                         <td className="num">{k.booked}</td>
                         <td className="num">{k.roas == null ? '–' : `${k.roas.toFixed(2)}x`}</td>
+                        <td className="num">{k.follows ? int(k.follows) : '–'}</td>
                       </tr>
                     ))}
                   </tbody>

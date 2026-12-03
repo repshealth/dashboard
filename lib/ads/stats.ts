@@ -1,10 +1,10 @@
 import type { Lead } from '../types';
 import type { AdCampaign, AdCampaignReport, AdLine, AdMetrics, AdOutcome, AdRow, AdsReport, MetaAdsAccount } from './types';
 
-const zero = (): AdMetrics => ({ spend: 0, impressions: 0, reach: 0, clicks: 0, results: 0, metaLeads: 0, purchases: 0, value: 0, ctr: null, cpc: null, cpm: null });
+const zero = (): AdMetrics => ({ spend: 0, impressions: 0, reach: 0, clicks: 0, results: 0, metaLeads: 0, purchases: 0, value: 0, follows: 0, ctr: null, cpc: null, cpm: null });
 const add = (m: AdMetrics, r: AdRow) => {
   m.spend += r.spend; m.impressions += r.impressions; m.reach += r.reach; m.clicks += r.clicks;
-  m.results += r.results; m.metaLeads += r.metaLeads; m.purchases += r.purchases; m.value += r.value;
+  m.results += r.results; m.metaLeads += r.metaLeads; m.purchases += r.purchases; m.value += r.value; m.follows += r.follows ?? 0;
 };
 const rates = (m: AdMetrics) => {
   m.spend = Math.round(m.spend * 100) / 100;

@@ -19,6 +19,7 @@ import LaunchSetupPage from '@/components/agency/LaunchSetupPage';
 import LoginsPage from '@/components/agency/LoginsPage';
 import MetaConnection from '@/components/agency/MetaConnection';
 import MetaOverviewPage from '@/components/agency/MetaOverview';
+import WebsiteOverviewPage from '@/components/agency/WebsiteOverview';
 import LoginPage from '@/app/login/page';
 import OnboardingScreen from '@/components/onboarding/OnboardingScreen';
 import { usePathname } from './shims/navigation';
@@ -36,6 +37,7 @@ function Screen() {
   if (path === '/agency/logins') return <LoginsPage />;
   if (path === '/agency/meta') return <MetaConnection />;
   if (path === '/agency/ads-overview') return <MetaOverviewPage />;
+  if (path === '/agency/website-overview') return <WebsiteOverviewPage />;
   if (path.startsWith('/tasks')) return <TasksView />;
   if (path.startsWith('/funnels')) return <FunnelsView />;
   if (path.startsWith('/ads')) return <AdsView />;

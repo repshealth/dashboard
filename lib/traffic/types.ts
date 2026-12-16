@@ -33,6 +33,26 @@ export interface TrafficPage {
 /** Where a client's traffic numbers come from: the REPS tracking code, or their own GA4. */
 export interface TrafficSource { clientId: string; source: 'code' | 'ga4'; ga4PropertyId?: string; updatedAt: string }
 
+/** One client in the agency's website overview: this range, the range before, and their top pages. */
+export interface TrafficOverviewClient {
+  clientId: string;
+  name: string;
+  source: 'code' | 'ga4';
+  error?: string;
+  hosts: string[];
+  lastViewAt?: string;
+  views: number;
+  visitors: number;
+  optins: number;
+  conversion: number | null;
+  prev: { views: number; visitors: number; optins: number; conversion: number | null };
+  mobileShare: number | null;
+  sources: { name: string; visitors: number }[];
+  days: { date: string; views: number; visitors: number; optins: number }[];
+  pages: TrafficPage[];
+}
+export interface TrafficOverview { from: string; to: string; prevFrom: string; prevTo: string; clients: TrafficOverviewClient[] }
+
 export interface TrafficReport {
   source: 'code' | 'ga4';
   /** Set when GA4 couldn't be read; the rest of the report is then empty. */

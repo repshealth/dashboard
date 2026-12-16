@@ -7,7 +7,7 @@ import type { EmailCampaign, EmailComment, LaunchEmail, MailerLitePublic, Mailer
 import type { Meeting, VoiceProfile } from '../meetings/types';
 import type { Assignee, NewTask, Task, TaskPatch } from '../tasks/types';
 import type { Funnel, FunnelInput, FunnelStats, FunnelCheck } from '../funnels/types';
-import type { TrafficReport } from '../traffic/types';
+import type { TrafficOverview, TrafficReport } from '../traffic/types';
 import type { AdCampaign, AdCampaignInput, AdRowInput, AdsReport, MetaAdsAccount, MetaConnectionPublic, MetaOverview } from '../ads/types';
 
 /** One onboarding form as submitted. */
@@ -177,6 +177,8 @@ export interface Backend {
   /** Website traffic (every page) against opt-ins. from may be 'all'. */
   getSiteTraffic(clientId: string, from?: string, to?: string): Promise<TrafficReport>;
   /** REPS only: where a client's traffic numbers come from, and the agency's Google service account. */
+  /** REPS only: every client's website numbers for a range and the range before it. */
+  getTrafficOverview(from?: string, to?: string): Promise<TrafficOverview>;
   getTrafficSetup(clientId: string): Promise<{ source: 'code' | 'ga4'; ga4PropertyId?: string; serviceEmail?: string }>;
   saveGa4Key(json: string): Promise<{ serviceEmail: string }>;
   setTrafficSource(clientId: string, x: { source: 'code' | 'ga4'; propertyId?: string }): Promise<{ ok: true }>;

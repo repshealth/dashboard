@@ -20,7 +20,7 @@ import { funnelStats, signedUpAt } from '../funnels/stats';
 import type { Funnel, FunnelHit, FunnelInput, FunnelCheck } from '../funnels/types';
 import { adsReport } from '../ads/stats';
 import { trafficReport } from '../traffic/stats';
-import type { PvDay, PvInfo, PvSite, TrafficReport, TrafficSource } from '../traffic/types';
+import type { PvDay, PvInfo, PvSite, TrafficOverview, TrafficOverviewClient, TrafficReport, TrafficSource } from '../traffic/types';
 import { cleanPropertyId, ga4Requests, parseGa4Key, readGa4, type Ga4Call, type Ga4Key } from '../traffic/ga4';
 import { shortHash } from '../ads/hash';
 import { AD_STATUS, type AdCampaign, type AdRow, type AdRowInput, type MetaAdLink, type MetaAdsAccount, type MetaConnectionPublic, type MetaOverview, type MetaOverviewClient } from '../ads/types';
@@ -1743,6 +1743,44 @@ export function createBackend(store: DocStore, services: Services, who: () => Pr
       if (from === 'all') start = info?.firstViewAt.slice(0, 10) ?? end;
       if (start > end) throw new AccessError('The start date is after the end date.', 400);
       return wait(trafficReport(days, site, leads, info ?? null, start, end));
+    },
+    async getTrafficOverview(from, to) {
+      await admin();
+      const today = new Date().toISOString().slice(0, 10);
+      const end = cleanDay(to) ?? today;
+      const start = cleanDay(from) ?? new Date(Date.parse(`${end}T12:00:00Z`) - 29 * 864e5).toISOString().slice(0, 10);
+      if (start > end) throw new AccessError('The start date is after the end date.', 400);
+      const len = Math.round((Date.parse(`${end}T12:00:00Z`) - Date.parse(`${start}T12:00:00Z`)) / 864e5) + 1;
+      const prevTo = new Date(Date.parse(`${start}T12:00:00Z`) - 864e5).toISOString().slice(0, 10);
+      const prevFrom = new Date(Date.parse(`${prevTo}T12:00:00Z`) - (len - 1) * 864e5).toISOString().slice(0, 10);
+      const [clients, srcs, infos] = await Promise.all([store.list<ClientRec>('client'), store.list<TrafficSource>('trafficsrc'), store.list<PvInfo>('pvinfo')]);
+      const srcOf = new Map(srcs.map((x) => [x.clientId, x]));
+      const infoOf = new Map(infos.map((x) => [x.clientId, x]));
+      // Only clients with website numbers: GA4 connected, or the tracking code has seen a visit.
+      const withData = clients.filter((c) => (srcOf.get(c.id)?.source === 'ga4' && srcOf.get(c.id)?.ga4PropertyId) || infoOf.has(c.id));
+      const one = async (c: ClientRec): Promise<TrafficOverviewClient> => {
+        const leads = await store.list<Lead>('lead', { clientId: c.id });
+        const src = srcOf.get(c.id);
+        let now: TrafficReport, before: TrafficReport;
+        if (src?.source === 'ga4' && src.ga4PropertyId) {
+          [now, before] = await Promise.all([ga4Report(c.id, src.ga4PropertyId, leads, start, end), ga4Report(c.id, src.ga4PropertyId, leads, prevFrom, prevTo)]);
+        } else {
+          const [days, site] = await Promise.all([store.list<PvDay>('pvday', { clientId: c.id, limit: 100000 }), store.list<PvSite>('pvsite', { clientId: c.id, limit: 5000 })]);
+          const info = infoOf.get(c.id) ?? null;
+          now = trafficReport(days, site, leads, info, start, end);
+          before = trafficReport(days, site, leads, info, prevFrom, prevTo);
+        }
+        return {
+          clientId: c.id, name: c.name, source: now.source, error: now.error,
+          hosts: now.info?.hosts ?? [], lastViewAt: now.source === 'code' ? now.info?.lastViewAt : undefined,
+          views: now.views, visitors: now.visitors, optins: now.optins, conversion: now.conversion,
+          prev: { views: before.views, visitors: before.visitors, optins: before.optins, conversion: before.conversion },
+          mobileShare: now.mobileShare, sources: now.sources, days: now.days, pages: now.pages.slice(0, 12),
+        };
+      };
+      const out: TrafficOverviewClient[] = [];
+      for (let i = 0; i < withData.length; i += 4) out.push(...(await Promise.all(withData.slice(i, i + 4).map(one))));
+      return wait({ from: start, to: end, prevFrom, prevTo, clients: out.sort((x, y) => y.visitors - x.visitors || x.name.localeCompare(y.name)) } satisfies TrafficOverview);
     },
     async getTrafficSetup(clientId) {
       await admin();

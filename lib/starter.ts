@@ -51,6 +51,7 @@ export const STARTER_CLIENTS: StarterClient[] = [
   { id: 'limitless-chloe', slug: 'limitless-chloe', name: 'Limitless Physiques - Chloe', contactName: 'Chloe Pickford' },
   { id: 'limitless-taimar', slug: 'limitless-taimar', name: 'Limitless Physiques - Taimar', contactName: 'Taimar' },
   { id: 'limitless-liv', slug: 'limitless-liv', name: 'Limitless Physiques - Liv', contactName: 'Liv' },
+  { id: 'limitless-wellness', slug: 'limitless-wellness', name: 'Limitless Physiques - Wellness Project', contactName: 'Chloe Pickford' },
   { id: 'reps-website', slug: 'reps-website', name: 'REPS Website', contactName: 'James' },
   // MAI Body: the new site (thisismaibody.com) lives in repshealth/maibody. Its waitlist form and the
   // Rewire You early bird pre-reg page (/rewire-you/) post here as client "mai-body".

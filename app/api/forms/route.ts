@@ -79,7 +79,7 @@ export async function POST(req: Request) {
   const ghl = setting('GHL_LIMITLESS_WEBHOOK');
   const coachId = slug.startsWith('limitless-') ? slug.slice('limitless-'.length) : '';
   if (ghl && coachId) {
-    const coach = coachId.charAt(0).toUpperCase() + coachId.slice(1);
+    const coach = coachId === 'wellness' ? 'Wellness Project' : coachId.charAt(0).toUpperCase() + coachId.slice(1);
     const full = str(body.name, 120) || [str(body.first_name, 60), str(body.last_name, 60)].filter(Boolean).join(' ');
     const [first, ...rest] = full.split(/\s+/);
     const flat: Record<string, string> = {};
